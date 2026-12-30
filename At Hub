@@ -1,0 +1,265 @@
+-- atHub (UI only): single LocalScript (put in StarterPlayer > StarterPlayerScripts)
+local UIS = game:GetService("UserInputService")
+local TS = game:GetService("TweenService")
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
+
+local rgb = Color3.fromRGB
+local BG, SIDE, CARD, LINE = rgb(13, 15, 20), rgb(19, 22, 29), rgb(27, 31, 40), rgb(42, 50, 63)
+local CYAN, DIM = rgb(0, 229, 255), rgb(110, 160, 175)
+
+local gui = Instance.new("ScreenGui")
+gui.Name, gui.ResetOnSpawn, gui.ZIndexBehavior = "atHub", false, Enum.ZIndexBehavior.Sibling
+gui.Parent = player:WaitForChild("PlayerGui")
+
+---------------------------------------- helpers
+local function new(class, parent, props)
+	local o = Instance.new(class)
+	if o:IsA("GuiObject") then o.BorderSizePixel, o.BackgroundColor3 = 0, CARD end
+	if o:IsA("GuiButton") then o.AutoButtonColor = false end
+	if o:IsA("TextLabel") or o:IsA("TextButton") then
+		o.TextColor3, o.Font, o.TextSize, o.Text = CYAN, Enum.Font.GothamMedium, 14, ""
+	end
+	for k, v in pairs(props or {}) do o[k] = v end
+	o.Parent = parent
+	return o
+end
+
+local function round(o, radius, outline)
+	new("UICorner", o, { CornerRadius = UDim.new(0, radius or 8) })
+	if outline then new("UIStroke", o, { Color = outline, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) end
+	return o
+end
+
+local function text(parent, str, props)
+	local l = new("TextLabel", parent, { Text = str, BackgroundTransparency = 1, TextXAlignment = Enum.TextXAlignment.Left,
+		Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -24, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd })
+	for k, v in pairs(props or {}) do l[k] = v end
+	return l
+end
+
+local function tween(o, props, seconds)
+	TS:Create(o, TweenInfo.new(seconds or 0.18), props):Play()
+end
+
+-- mouse + touch dragging
+local function drag(handle, onStart, onMove, onEnd)
+	handle.InputBegan:Connect(function(start)
+		local mouse = start.UserInputType == Enum.UserInputType.MouseButton1
+		if not mouse and start.UserInputType ~= Enum.UserInputType.Touch then return end
+		onStart(start)
+		local move, stop
+		move = UIS.InputChanged:Connect(function(i)
+			if i == start or (mouse and i.UserInputType == Enum.UserInputType.MouseMovement) then onMove(i) end
+		end)
+		stop = UIS.InputEnded:Connect(function(i)
+			if i == start or (mouse and i.UserInputType == Enum.UserInputType.MouseButton1) then
+				move:Disconnect()
+				stop:Disconnect()
+				if onEnd then onEnd() end
+			end
+		end)
+	end)
+end
+
+local function movable(handle, target)
+	local from, origin
+	local state = { moved = false }
+	drag(handle, function(i)
+		from, origin, state.moved = i.Position, target.Position, false
+	end, function(i)
+		local d = i.Position - from
+		if d.Magnitude > 6 then state.moved = true end
+		target.Position = UDim2.new(origin.X.Scale, origin.X.Offset + d.X, origin.Y.Scale, origin.Y.Offset + d.Y)
+	end)
+	return state
+end
+
+local function scroller(parent, props)
+	local s = new("ScrollingFrame", parent, props)
+	s.BackgroundTransparency, s.ScrollBarThickness, s.ScrollBarImageColor3 = 1, 2, CYAN
+	s.CanvasSize, s.AutomaticCanvasSize = UDim2.new(), Enum.AutomaticSize.Y
+	new("UIListLayout", s, { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder })
+	local p = UDim.new(0, 2)
+	new("UIPadding", s, { PaddingTop = p, PaddingBottom = p, PaddingLeft = p, PaddingRight = UDim.new(0, 6) })
+	return s
+end
+
+---------------------------------------- library
+local atHub, count = {}, 0
+
+function atHub:Window(title)
+	local index = count
+	count += 1
+
+	local main = round(new("Frame", gui, { BackgroundColor3 = BG, AnchorPoint = Vector2.new(0.5, 0.5), Active = true,
+		Position = UDim2.new(0.5, index * 24, 0.5, index * 24), Size = UDim2.fromOffset(480, 300) }), 12, LINE)
+	local view = workspace.CurrentCamera.ViewportSize
+	new("UIScale", main, { Scale = math.min(1, (view.X - 30) / 480, (view.Y - 80) / 300) }) -- fits phones
+
+	local top = new("Frame", main, { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 42), Active = true })
+	text(top, title, { Font = Enum.Font.GothamBold, TextSize = 18, Position = UDim2.fromOffset(16, 0), Size = UDim2.new(1, -100, 1, 0) })
+	new("Frame", main, { BackgroundColor3 = CYAN, BackgroundTransparency = 0.6, Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 1) })
+	movable(top, main)
+
+	local function topButton(symbol, x)
+		return round(new("TextButton", top, { Text = symbol, Position = UDim2.new(1, x, 0, 6), Size = UDim2.fromOffset(30, 30) }))
+	end
+	local minimise, close = topButton("—", -72), topButton("✕", -36)
+
+	-- floating button shown while minimised (drag it anywhere, tap to reopen)
+	local bubble = round(new("TextButton", gui, { Text = "AT", Visible = false, BackgroundColor3 = BG,
+		Font = Enum.Font.GothamBold, Position = UDim2.new(0, 16, 0.3, index * 62), Size = UDim2.fromOffset(52, 52) }), 26, CYAN)
+	local held = movable(bubble, bubble)
+
+	local function show(visible)
+		main.Visible, bubble.Visible = visible, not visible
+	end
+	minimise.Activated:Connect(function() show(false) end)
+	bubble.Activated:Connect(function()
+		if not held.moved then show(true) end
+	end)
+	close.Activated:Connect(function()
+		main:Destroy()
+		bubble:Destroy()
+	end)
+	local key = UIS.InputBegan:Connect(function(i, typing)
+		if not typing and i.KeyCode == Enum.KeyCode.RightShift then show(not main.Visible) end
+	end)
+	main.Destroying:Connect(function() key:Disconnect() end)
+
+	-- sidebar with player card
+	local side = round(new("Frame", main, { BackgroundColor3 = SIDE, Position = UDim2.fromOffset(8, 50), Size = UDim2.new(0, 124, 1, -58) }), 10)
+	local avatar = round(new("ImageLabel", side, { Position = UDim2.new(0, 8, 1, -38), Size = UDim2.fromOffset(30, 30),
+		Image = "rbxthumb://type=AvatarHeadShot&id=" .. player.UserId .. "&w=48&h=48" }), 15, CYAN)
+	text(side, player.DisplayName, { TextSize = 12, Position = UDim2.new(0, 44, 1, -38), Size = UDim2.new(1, -50, 0, 30) })
+
+	local window, order = { Frame = main }, 0
+	local page = scroller(main, { Position = UDim2.fromOffset(140, 50), Size = UDim2.new(1, -144, 1, -58) })
+
+	local function row(class, height)
+		order += 1
+		return round(new(class, page, { Size = UDim2.new(1, 0, 0, height or 38), LayoutOrder = order }), 8, LINE)
+	end
+
+	function window:Label(str)
+		local r = row("Frame", 30)
+		r.BackgroundTransparency = 1
+		r:FindFirstChildOfClass("UIStroke"):Destroy()
+		return text(r, str, { TextColor3 = DIM })
+	end
+
+	function window:Button(str, callback)
+		local b = row("TextButton")
+		text(b, str)
+		b.Activated:Connect(function()
+			b.BackgroundColor3 = LINE
+			tween(b, { BackgroundColor3 = CARD })
+			if callback then callback() end
+		end)
+		return b
+	end
+
+	function window:Toggle(str, callback)
+		local on, b = false, row("TextButton")
+		text(b, str, { Size = UDim2.new(1, -70, 1, 0) })
+		local track = round(new("Frame", b, { BackgroundColor3 = BG, Position = UDim2.new(1, -52, 0.5, -10), Size = UDim2.fromOffset(42, 20) }), 10, LINE)
+		local knob = round(new("Frame", track, { BackgroundColor3 = DIM, Position = UDim2.fromOffset(3, 3), Size = UDim2.fromOffset(14, 14) }), 7)
+		b.Activated:Connect(function()
+			on = not on
+			tween(track, { BackgroundColor3 = on and CYAN or BG })
+			tween(knob, { BackgroundColor3 = on and BG or DIM, Position = UDim2.fromOffset(on and 25 or 3, 3) })
+			if callback then callback(on) end
+		end)
+		return b
+	end
+
+	function window:Slider(str, min, max, callback, default)
+		local start = default or min
+		local r = row("Frame", 50)
+		r.Active = true
+		text(r, str, { Size = UDim2.new(1, -70, 0, 30) })
+		local number = text(r, tostring(start), { Size = UDim2.new(1, -24, 0, 30), TextXAlignment = Enum.TextXAlignment.Right })
+		local track = round(new("Frame", r, { BackgroundColor3 = BG, Position = UDim2.fromOffset(12, 34), Size = UDim2.new(1, -24, 0, 6) }), 3)
+		local fill = round(new("Frame", track, { BackgroundColor3 = CYAN, Size = UDim2.fromScale((start - min) / (max - min), 1) }), 3)
+		local function set(i)
+			local a = math.clamp((i.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
+			local value = math.floor(min + (max - min) * a + 0.5)
+			fill.Size, number.Text = UDim2.fromScale(a, 1), tostring(value)
+			if callback then callback(value) end
+		end
+		drag(r, function(i)
+			page.ScrollingEnabled = false
+			set(i)
+		end, set, function()
+			page.ScrollingEnabled = true
+		end)
+		return r
+	end
+
+	function window:Notify(str, seconds)
+		local note = round(new("TextLabel", gui, { Text = str, BackgroundColor3 = BG, AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, -16, 1, -16), Size = UDim2.fromOffset(240, 44), TextWrapped = true }), 10, CYAN)
+		task.delay(seconds or 3, function() note:Destroy() end)
+		return note
+	end
+
+	function window:Dropdown(str, items, callback)
+		local open, options = false, {}
+		local head = row("TextButton")
+		local shown = text(head, str, { Size = UDim2.new(1, -48, 1, 0) })
+		local arrow = text(head, "▼", { TextXAlignment = Enum.TextXAlignment.Right })
+		local function setOpen(value)
+			open, arrow.Text = value, value and "▲" or "▼"
+			for _, o in ipairs(options) do o.Visible = value end
+		end
+		for _, item in ipairs(items) do
+			local o = row("TextButton", 30)
+			o.Visible, o.Text, o.TextColor3, o.BackgroundColor3 = false, item, DIM, SIDE
+			table.insert(options, o)
+			o.Activated:Connect(function()
+				setOpen(false)
+				shown.Text = str .. ": " .. item
+				if callback then callback(item) end
+			end)
+		end
+		head.Activated:Connect(function() setOpen(not open) end)
+		return head
+	end
+
+	return window
+end
+
+---------------------------------------- window
+local win = atHub:Window("AT HUB")
+
+-- add your content here, for example:
+-- win:Label("Hello")
+-- win:Dropdown("Colour", { "Red", "Blue" }, function(choice) print(choice) end)
+
+---------------------------------------- intro
+win.Frame.Visible = false
+local intro = new("CanvasGroup", gui, { BackgroundTransparency = 1, GroupTransparency = 1, ZIndex = 10,
+	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(280, 140) })
+local card = round(new("Frame", intro, { BackgroundColor3 = BG, AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -4, 1, -4) }), 16, CYAN)
+local zoom = new("UIScale", card, { Scale = 0.8 })
+local centre = Enum.TextXAlignment.Center
+text(card, "AT HUB", { Font = Enum.Font.GothamBlack, TextSize = 36, TextXAlignment = centre,
+	Position = UDim2.fromOffset(12, 30), Size = UDim2.new(1, -24, 0, 44) })
+local loadBack = round(new("Frame", card, { BackgroundColor3 = LINE, Position = UDim2.new(0, 30, 1, -30),
+	Size = UDim2.new(1, -60, 0, 6) }), 3)
+local loadFill = round(new("Frame", loadBack, { BackgroundColor3 = CYAN, Size = UDim2.fromScale(0, 1) }), 3)
+
+task.spawn(function()
+	tween(intro, { GroupTransparency = 0 }, 0.4)
+	tween(zoom, { Scale = 1 }, 0.4)
+	task.wait(0.4)
+	tween(loadFill, { Size = UDim2.fromScale(1, 1) }, 1.4)
+	task.wait(1.6)
+	tween(intro, { GroupTransparency = 1 }, 0.4)
+	tween(zoom, { Scale = 1.1 }, 0.4)
+	task.wait(0.4)
+	intro:Destroy()
+	if win.Frame.Parent then win.Frame.Visible = true end
+end)
