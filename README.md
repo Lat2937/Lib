@@ -2,7 +2,7 @@
 
 # AT HUB
 
-**A simple, clean UI library for Roblox (made with ai).**
+**A simple, clean UI library for Roblox (made by Claude).**
 </div>
 
 ---
