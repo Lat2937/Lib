@@ -1,4 +1,4 @@
--- atHub (UI only): single LocalScript (put in StarterPlayer > StarterPlayerScripts)
+-- atHub: UI library
 local UIS = game:GetService("UserInputService")
 local TS = game:GetService("TweenService")
 local Players = game:GetService("Players")
@@ -83,6 +83,35 @@ local function scroller(parent, props)
 	local p = UDim.new(0, 2)
 	new("UIPadding", s, { PaddingTop = p, PaddingBottom = p, PaddingLeft = p, PaddingRight = UDim.new(0, 6) })
 	return s
+end
+
+---------------------------------------- intro
+local function playIntro(frame)
+	frame.Visible = false
+	local intro = new("CanvasGroup", gui, { BackgroundTransparency = 1, GroupTransparency = 1, ZIndex = 10,
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(280, 140) })
+	local card = round(new("Frame", intro, { BackgroundColor3 = BG, AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -4, 1, -4) }), 16, CYAN)
+	local zoom = new("UIScale", card, { Scale = 0.8 })
+	local centre = Enum.TextXAlignment.Center
+	text(card, "AT HUB", { Font = Enum.Font.GothamBlack, TextSize = 36, TextXAlignment = centre,
+		Position = UDim2.fromOffset(12, 30), Size = UDim2.new(1, -24, 0, 44) })
+	local loadBack = round(new("Frame", card, { BackgroundColor3 = LINE, Position = UDim2.new(0, 30, 1, -30),
+		Size = UDim2.new(1, -60, 0, 6) }), 3)
+	local loadFill = round(new("Frame", loadBack, { BackgroundColor3 = CYAN, Size = UDim2.fromScale(0, 1) }), 3)
+
+	task.spawn(function()
+		tween(intro, { GroupTransparency = 0 }, 0.4)
+		tween(zoom, { Scale = 1 }, 0.4)
+		task.wait(0.4)
+		tween(loadFill, { Size = UDim2.fromScale(1, 1) }, 1.4)
+		task.wait(1.6)
+		tween(intro, { GroupTransparency = 1 }, 0.4)
+		tween(zoom, { Scale = 1.1 }, 0.4)
+		task.wait(0.4)
+		intro:Destroy()
+		if frame.Parent then frame.Visible = true end
+	end)
 end
 
 ---------------------------------------- library
@@ -227,39 +256,8 @@ function atHub:Window(title)
 		return head
 	end
 
+	if index == 0 then playIntro(main) end
 	return window
 end
 
----------------------------------------- window
-local win = atHub:Window("AT HUB")
-
--- add your content here, for example:
--- win:Label("Hello")
--- win:Dropdown("Colour", { "Red", "Blue" }, function(choice) print(choice) end)
-
----------------------------------------- intro
-win.Frame.Visible = false
-local intro = new("CanvasGroup", gui, { BackgroundTransparency = 1, GroupTransparency = 1, ZIndex = 10,
-	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(280, 140) })
-local card = round(new("Frame", intro, { BackgroundColor3 = BG, AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -4, 1, -4) }), 16, CYAN)
-local zoom = new("UIScale", card, { Scale = 0.8 })
-local centre = Enum.TextXAlignment.Center
-text(card, "AT HUB", { Font = Enum.Font.GothamBlack, TextSize = 36, TextXAlignment = centre,
-	Position = UDim2.fromOffset(12, 30), Size = UDim2.new(1, -24, 0, 44) })
-local loadBack = round(new("Frame", card, { BackgroundColor3 = LINE, Position = UDim2.new(0, 30, 1, -30),
-	Size = UDim2.new(1, -60, 0, 6) }), 3)
-local loadFill = round(new("Frame", loadBack, { BackgroundColor3 = CYAN, Size = UDim2.fromScale(0, 1) }), 3)
-
-task.spawn(function()
-	tween(intro, { GroupTransparency = 0 }, 0.4)
-	tween(zoom, { Scale = 1 }, 0.4)
-	task.wait(0.4)
-	tween(loadFill, { Size = UDim2.fromScale(1, 1) }, 1.4)
-	task.wait(1.6)
-	tween(intro, { GroupTransparency = 1 }, 0.4)
-	tween(zoom, { Scale = 1.1 }, 0.4)
-	task.wait(0.4)
-	intro:Destroy()
-	if win.Frame.Parent then win.Frame.Visible = true end
-end)
+return atHub
