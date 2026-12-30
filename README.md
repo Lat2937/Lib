@@ -37,19 +37,29 @@ The loading animation plays when the first window is created.
 
 ---
 
+### Add a Tab
+
+```lua
+local tab = win:Tab("Main")
+```
+
+Elements go inside tabs. The first tab opens by default.
+
+---
+
 ## Elements
 
 ### Label
 
 ```lua
-local label = win:Label("Hello")
+local label = tab:Label("Hello")
 label.Text = "Updated text"
 ```
 
 ### Button
 
 ```lua
-win:Button("Click me", function()
+tab:Button("Click me", function()
 	print("Hello world")
 end)
 ```
@@ -57,7 +67,7 @@ end)
 ### Toggle
 
 ```lua
-win:Toggle("Toggle", function(on)
+tab:Toggle("Toggle", function(on)
 	print(on) -- true or false
 end)
 ```
@@ -66,7 +76,7 @@ end)
 
 ```lua
 -- name, min, max, callback, default (optional)
-win:Slider("Volume", 0, 100, function(value)
+tab:Slider("Volume", 0, 100, function(value)
 	print(value) -- whole number
 end, 50)
 ```
@@ -74,7 +84,7 @@ end, 50)
 ### Dropdown
 
 ```lua
-win:Dropdown("Colour", { "Red", "Green", "Blue" }, function(choice)
+tab:Dropdown("Colour", { "Red", "Green", "Blue" }, function(choice)
 	print("Selected:", choice)
 end)
 ```
